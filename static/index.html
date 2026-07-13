@@ -1,0 +1,358 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Record &amp; Transcribe</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@700&family=IBM+Plex+Sans:wght@400;500&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@600&display=swap" rel="stylesheet">
+<style>
+/* VA Tools PH design system — dark only */
+:root{
+  --maroon:#780000;   /* destructive fills only */
+  --red:#C1121F;      /* primary action fills only */
+  --blue:#669BBC;     /* accents only, never links */
+  --navy:#003049;     /* structural chrome fills only */
+  --bg:#141414;
+  --surface:#1C1C1C;
+  --text:#EDEDED;
+  --muted:#A8A8A8;
+}
+*{box-sizing:border-box;margin:0}
+button,input{font-family:inherit}
+body{background:var(--bg);color:var(--text);font:400 16px/1.5 "IBM Plex Sans",sans-serif;display:flex;min-height:100vh}
+h1,h2,h3{font-family:"Space Grotesk",sans-serif;font-weight:700;line-height:1.2}
+a{color:var(--text);text-decoration:underline}
+.mono{font-family:"IBM Plex Mono",monospace}
+
+/* signature: rotated square accent */
+.sq{display:inline-block;width:8px;height:8px;transform:rotate(8deg);flex-shrink:0}
+.sq.red{background:var(--red)} .sq.blue{background:var(--blue)}
+.sq.maroon{background:var(--maroon)} .sq.navy{background:var(--navy)}
+
+/* hover guides */
+[data-tip]{position:relative}
+[data-tip]::after{
+  content:attr(data-tip);position:absolute;left:50%;transform:translateX(-50%);
+  bottom:calc(100% + 8px);background:var(--bg);border:1px solid rgba(237,237,237,.24);
+  color:var(--text);padding:8px 16px;border-radius:8px;
+  font:400 16px/1.5 "IBM Plex Sans",sans-serif;font-weight:400;text-decoration:none;white-space:normal;
+  width:max-content;max-width:288px;text-align:left;opacity:0;visibility:hidden;
+  pointer-events:none;transition:opacity .2s .4s,visibility 0s .4s;z-index:20}
+[data-tip]:hover::after{opacity:1;visibility:visible}
+.tip-right[data-tip]::after{left:calc(100% + 8px);bottom:auto;top:0;transform:none}
+
+/* sidebar — navy structural chrome */
+aside{width:320px;background:var(--navy);padding:24px 16px;display:flex;flex-direction:column;gap:8px;flex-shrink:0;height:100vh;position:sticky;top:0}
+.logo{width:100%;display:block;margin-bottom:8px}
+.appname{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:20px;line-height:1.2;color:var(--text);padding:0 8px;margin-bottom:16px}
+.nav{display:flex;align-items:center;gap:16px;padding:8px 16px;border-radius:8px;cursor:pointer;font-weight:500;color:var(--text);border:1px solid transparent}
+.nav svg{width:24px;height:24px;flex-shrink:0}
+.nav.active{background:var(--bg)}
+.nav:not(.active):hover{border-color:var(--blue)}
+.more-link{margin-top:auto;padding:8px 16px;font-size:16px;color:var(--text);text-decoration:underline;cursor:pointer;width:max-content}
+
+/* main */
+main{flex:1;padding:40px 48px;max-width:1040px}
+.screen{display:none}.screen.show{display:block}
+h2{font-size:25px;margin-bottom:8px;display:flex;align-items:center;gap:16px}
+.sub{margin-bottom:24px;color:var(--muted);max-width:70ch}
+
+/* hero card — elevated surface, signature top-left corner */
+.hero{border-radius:24px 16px 16px 16px;padding:48px 40px;background:var(--surface);display:flex;flex-direction:column;align-items:center;gap:16px}
+.status-line{font-family:"Space Grotesk",sans-serif;font-weight:700;font-size:20px;line-height:1.2;display:flex;align-items:center;gap:8px}
+.status-line .dot{width:8px;height:8px;border-radius:4px;background:var(--muted)}
+.hero.recording .dot{background:var(--red);animation:blink 1s infinite}
+.hero.busy .status-line,.hero.busy .detail{color:var(--blue)}
+.hero.busy .dot{background:var(--blue)}
+@keyframes blink{50%{opacity:.15}}
+.timer{font-family:"IBM Plex Mono",monospace;font-weight:500;font-size:39px;line-height:1.2}
+.hero button{border:none;cursor:pointer;font:700 20px/1.2 "Space Grotesk",sans-serif;padding:16px 48px;border-radius:8px;background:var(--red);color:var(--text)}
+.hero button:hover{filter:brightness(1.12)}
+.hero.recording button{background:var(--maroon)}
+.hero button:disabled{opacity:.5;cursor:default;filter:none}
+.hero .detail{font-size:16px;color:var(--muted);min-height:24px;text-align:center;max-width:70ch}
+
+/* drop zones — cards with the signature corner */
+.drop{border:1px dashed var(--muted);border-radius:24px 16px 16px 16px;padding:32px;text-align:center;background:var(--surface);cursor:pointer;margin-top:24px}
+.drop.over{border-color:var(--blue);border-style:solid}
+.drop b{font-family:"Space Grotesk",sans-serif;font-weight:700}
+.drop .hint{color:var(--muted)}
+
+/* history */
+.hist-card{border-radius:24px 16px 16px 16px;padding:24px 32px;margin-bottom:16px;cursor:pointer;background:var(--surface);display:flex;flex-direction:column;gap:8px}
+.hist-card:hover{outline:1px solid var(--blue)}
+.hist-card h3{font-size:20px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hist-card .meta{font-family:"IBM Plex Mono",monospace;font-size:16px;color:var(--muted)}
+.tag{font-family:"IBM Plex Mono",monospace;font-size:16px;background:var(--navy);color:var(--text);border-radius:4px;padding:0 8px}
+.empty{border-radius:24px 16px 16px 16px;padding:32px;background:var(--surface);text-align:center;color:var(--muted);max-width:70ch}
+#toast{position:fixed;bottom:24px;right:24px;background:var(--surface);color:var(--text);padding:16px 24px;border-radius:24px 16px 16px 16px;display:none;font-weight:500;max-width:416px;border-left:8px solid var(--navy)}
+
+/* about / more tools */
+.about{border-radius:24px 16px 16px 16px;background:var(--surface);padding:32px;max-width:70ch}
+.about img{width:144px;border-radius:24px 16px 16px 16px;display:block;margin-bottom:24px}
+.about p{margin-bottom:16px;color:var(--muted)}
+.about ul{list-style:none;padding:0;margin:0 0 16px}
+.about li{display:flex;align-items:center;gap:8px;padding:4px 0}
+.about li .sq{width:6px;height:6px}
+
+/* subtitle settings panel */
+.panel{border-radius:24px 16px 16px 16px;background:var(--surface);padding:24px 32px;margin-top:24px}
+.toggle-row{display:flex;align-items:center;gap:16px;cursor:pointer;font-weight:500;width:max-content}
+.switch{width:48px;height:24px;border-radius:24px;background:var(--bg);border:1px solid var(--muted);position:relative;flex-shrink:0;transition:background .2s}
+.switch .knob{position:absolute;top:3px;left:4px;width:16px;height:16px;border-radius:8px;background:var(--muted);transition:left .2s,background .2s}
+.switch.on{background:var(--blue);border-color:var(--blue)}
+.switch.on .knob{left:26px;background:var(--bg)}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.opts.off{opacity:.5;pointer-events:none}
+.opt{display:flex;align-items:center;gap:8px;padding:8px;border-radius:8px;border:1px solid rgba(168,168,168,.4);cursor:pointer}
+.opt:hover{border-color:var(--blue)}
+.opt.selected{border-color:var(--blue);outline:1px solid var(--blue)}
+.opt .sq{width:6px;height:6px;visibility:hidden}
+.opt.selected .sq{visibility:visible}
+/* live miniatures of each subtitle style, over a mock bit of "screen" */
+.prev{width:168px;height:48px;border-radius:8px;background:linear-gradient(115deg,#101010 30%,#5A5A5A);display:flex;align-items:center;justify-content:center;gap:8px;font:600 16px/1 Inter,sans-serif;letter-spacing:.5px}
+.opt[data-style="white-outline"] .prev span{color:#FFF;text-shadow:-1px -1px 0 #141414,1px -1px 0 #141414,-1px 1px 0 #141414,1px 1px 0 #141414}
+.opt[data-style="black-outline"] .prev span{color:#000;text-shadow:-1px -1px 0 #EDEDED,1px -1px 0 #EDEDED,-1px 1px 0 #EDEDED,1px 1px 0 #EDEDED}
+.opt[data-style="chips"] .prev span{background:rgba(244,242,237,.75);color:#000;padding:4px 8px;border-radius:4px}
+.opt[data-style="band"] .prev span{background:rgba(244,242,237,.75);color:#000;padding:4px 8px;border-radius:4px}
+
+/* first-run setup overlay */
+#setup-overlay{display:none;position:fixed;inset:0;background:var(--bg);z-index:50;align-items:center;justify-content:center}
+.setup-card{border-radius:24px 16px 16px 16px;background:var(--surface);padding:48px;max-width:560px;width:calc(100% - 48px)}
+.setup-card h2{margin-bottom:16px}
+.setup-card p{color:var(--muted);margin-bottom:24px;max-width:70ch}
+.bar{height:16px;border-radius:8px;background:var(--bg);overflow:hidden;margin-bottom:8px}
+.bar div{height:100%;width:0%;background:var(--blue);border-radius:8px;transition:width .4s}
+#setup-count{font-family:"IBM Plex Mono",monospace;color:var(--muted)}
+</style>
+</head>
+<body>
+<aside>
+  <img class="logo" src="/assets/va-tools-ph.png" alt="VA Tools PH — Free Forever, Unlimited Access">
+  <div class="appname">Record &amp; Transcribe</div>
+  <div class="nav active tip-right" data-screen="record" data-tip="Make a screen recording with subtitles baked in.">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/></svg> Record
+  </div>
+  <div class="nav tip-right" data-screen="transcribe" data-tip="Record a call as text only — no video.">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19v3"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><rect x="9" y="2" width="6" height="13" rx="3"/></svg> Transcribe
+  </div>
+  <div class="nav tip-right" data-screen="history" data-tip="Everything I've saved for you so far.">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg> History
+  </div>
+  <div class="more-link tip-right" data-screen="about" data-tip="Who made this, plus more free tools.">More tools</div>
+</aside>
+
+<main>
+  <section class="screen show" id="screen-record">
+    <h2><span class="sq red"></span>Record your screen</h2>
+    <div class="sub">I capture your screen plus your mic and speakers, then hand you a video with the subtitles already baked in.</div>
+    <div class="hero" id="hero-video">
+      <div class="status-line"><span class="dot"></span><span class="status-text">Ready when you are</span></div>
+      <div class="timer">00:00</div>
+      <button id="video-btn" data-start="/api/record/start" data-tip="Start recording your screen, mic, and speakers.">Record</button>
+      <div class="detail"></div>
+    </div>
+    <div class="panel" id="sub-settings">
+      <div class="toggle-row" id="sub-toggle-row" data-tip="Turn this off to get a clean video with no subtitles burned in.">
+        <div class="switch on" id="sub-toggle"><div class="knob"></div></div>
+        <span>Bake subtitles into the video</span>
+      </div>
+      <div class="opts" id="sub-styles">
+        <div class="opt" data-style="white-outline" data-tip="White words with a soft black edge — great over dark screens.">
+          <span class="sq blue"></span><div class="prev"><span>LIKE THIS</span></div></div>
+        <div class="opt" data-style="black-outline" data-tip="Black words with a white edge — great over light screens.">
+          <span class="sq blue"></span><div class="prev"><span>LIKE THIS</span></div></div>
+        <div class="opt selected" data-style="chips" data-tip="Each word pops in on its own translucent white chip.">
+          <span class="sq blue"></span><div class="prev"><span>LIKE</span><span>THIS</span></div></div>
+        <div class="opt" data-style="band" data-tip="One continuous translucent white bar behind each line.">
+          <span class="sq blue"></span><div class="prev"><span>LIKE&nbsp;THIS</span></div></div>
+      </div>
+    </div>
+    <div class="drop" id="drop-subtitle" data-tip="Drop a video file here and I'll give you back a copy with subtitles baked in, using the style you picked above.">
+      <b>Subtitle a video you already have</b><br>
+      Drop it here or click to browse — I'll hand back a copy with subtitles baked in.<br>
+      <span class="hint">Finished videos come as one mixed track, so I can't split out who's speaking on these.</span>
+      <input type="file" hidden accept="video/*,.mp4,.mkv,.webm,.mov,.avi">
+    </div>
+  </section>
+
+  <section class="screen" id="screen-transcribe">
+    <h2><span class="sq blue"></span>Transcribe a call</h2>
+    <div class="sub">Audio only: I listen to your mic and speakers, then write it all up with Me and Them labels in time order.</div>
+    <div class="hero" id="hero-audio">
+      <div class="status-line"><span class="dot"></span><span class="status-text">Ready when you are</span></div>
+      <div class="timer">00:00</div>
+      <button id="audio-btn" data-start="/api/start" data-tip="Start recording your mic and speakers — audio only.">Record</button>
+      <div class="detail"></div>
+    </div>
+    <div class="drop" id="drop-upload" data-tip="Drop an audio or video file here and I'll write up a transcript for you.">
+      <b>Transcribe a file instead</b><br>
+      Drop any audio or video file here, or click to browse.<br>
+      <span class="hint">Files come as one mixed track, so no Me/Them labels — only live recordings get those.</span>
+      <input type="file" hidden accept="audio/*,video/*,.mp3,.wav,.m4a,.mp4,.mkv,.webm,.ogg,.flac">
+    </div>
+  </section>
+
+  <section class="screen" id="screen-history">
+    <h2><span class="sq maroon"></span>History</h2>
+    <div class="sub">Everything I've written up or subtitled for you, newest first. Click one to open it.</div>
+    <div id="hist-list"></div>
+  </section>
+
+  <section class="screen" id="screen-about">
+    <h2><span class="sq blue"></span>More tools</h2>
+    <div class="sub">A quick hello from the person behind this, and the rest of the free kit.</div>
+    <div class="about">
+      <img src="/assets/ken.jpeg" alt="Ken">
+      <p>Hey! Ken here. On 2021, 4 years ago: I asked my dad, (who's an English college professor at the University of Mindanao for 28 years now), if I could quit drop out of high school to "figure it out" on my own. This means making money without any completed degrees or prior work experience. Fast-forward to now? I am earning ₱65k monthly for 5 hours daily: giving forever-free, unlimited-access resources to Filipino VAs, whether veteran or beginner.</p>
+      <p>Here's all of them!</p>
+      <ul>
+        <li><span class="sq blue"></span><a href="#" data-tip="Opens in your browser — coming soon.">Write Notes</a></li>
+        <li><span class="sq blue"></span><a href="#" data-tip="Opens in your browser — coming soon.">File Invoices</a></li>
+        <li><span class="sq blue"></span><a href="#" data-tip="Opens in your browser — coming soon.">Manage Prompts</a></li>
+      </ul>
+      <p>All I ask in return? I'd appreciate <a href="https://ko-fi.com/dorencekensazon" target="_blank" rel="noopener" data-tip="Buy me a coffee on Ko-fi.">a cup of coffee</a> or sharing this to others that would find this helpful but I can't reach.</p>
+      <p>That's all.</p>
+      <p>Wanna talk more? <a href="https://www.linkedin.com/in/dorence-ken-gabucan-sazon-643b9141a/" target="_blank" rel="noopener" data-tip="My LinkedIn — message me anytime.">Leave me a message here</a> anytime.</p>
+    </div>
+  </section>
+</main>
+<div id="toast"></div>
+
+<div id="setup-overlay">
+  <div class="setup-card">
+    <h2><span class="sq blue"></span>Setting things up</h2>
+    <p>One-time download of my speech-to-text brain, about 1,500 MB. This only happens once — after that, everything runs fully offline on your machine.</p>
+    <div class="bar"><div id="setup-fill"></div></div>
+    <span id="setup-count">Starting...</span>
+  </div>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+let recording = false, busy = false, mode = null, lastFile = null;
+
+// nav (sidebar items + the More tools link share the same switching)
+document.querySelectorAll("[data-screen]").forEach(n => n.onclick = () => {
+  document.querySelectorAll(".nav").forEach(x => x.classList.remove("active"));
+  document.querySelectorAll(".screen").forEach(x => x.classList.remove("show"));
+  if (n.classList.contains("nav")) n.classList.add("active");
+  $("#screen-" + n.dataset.screen).classList.add("show");
+  if (n.dataset.screen === "history") loadHistory();
+});
+
+function toast(msg){ const t=$("#toast"); t.textContent=msg; t.style.display="block"; setTimeout(()=>t.style.display="none", 5000); }
+function fmt(s){ return String(Math.floor(s/60)).padStart(2,"0")+":"+String(s%60).padStart(2,"0"); }
+
+// subtitle settings — remembered between sessions
+let subsOn = localStorage.getItem("subsOn") !== "0";
+let subStyle = localStorage.getItem("subStyle") || "chips";
+const subToggle = $("#sub-toggle"), subOpts = $("#sub-styles");
+function paintSubs(){
+  subToggle.classList.toggle("on", subsOn);
+  subOpts.classList.toggle("off", !subsOn);
+  document.querySelectorAll(".opt").forEach(o => o.classList.toggle("selected", o.dataset.style === subStyle));
+}
+$("#sub-toggle-row").onclick = () => { subsOn = !subsOn; localStorage.setItem("subsOn", subsOn ? "1" : "0"); paintSubs(); };
+document.querySelectorAll(".opt").forEach(o => o.onclick = () => { subStyle = o.dataset.style; localStorage.setItem("subStyle", subStyle); paintSubs(); });
+paintSubs();
+
+// record buttons (video + audio share stop)
+for (const btn of [$("#video-btn"), $("#audio-btn")]) {
+  btn.onclick = async () => {
+    if (!recording) {
+      const opts = btn.id === "video-btn"
+        ? {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({subtitles:subsOn, style:subStyle})}
+        : {method:"POST"};
+      const r = await fetch(btn.dataset.start, opts);
+      if (!r.ok) toast((await r.json()).error || "Hmm, I couldn't get that started — mind trying again?");
+    } else {
+      await fetch("/api/stop", {method:"POST"});
+    }
+  };
+}
+
+async function poll(){
+  try {
+    const s = await (await fetch("/api/status")).json();
+    recording = s.status === "recording";
+    const setup = s.status === "setup";
+    busy = s.status === "transcribing" || s.status === "rendering" || setup;
+    mode = s.mode;
+    const ov = $("#setup-overlay");
+    ov.style.display = setup ? "flex" : "none";
+    if (setup) {
+      const t = s.setup_total || 0, d = s.setup_done || 0;
+      $("#setup-fill").style.width = t ? Math.round(d / t * 100) + "%" : "0%";
+      $("#setup-count").textContent = t
+        ? Math.round(d / 1048576) + " / " + Math.round(t / 1048576) + " MB"
+        : Math.round(d / 1048576) + " MB so far...";
+    }
+    for (const [heroId, btnId, m] of [["#hero-video","#video-btn","video"],["#hero-audio","#audio-btn","audio"]]) {
+      const hero = $(heroId), btn = $(btnId);
+      const mine = recording && mode === m;
+      hero.className = "hero" + (mine ? " recording" : busy ? " busy" : "");
+      hero.querySelector(".status-text").textContent =
+        mine ? "Recording — take your time" :
+        s.status === "transcribing" ? "Writing everything down..." :
+        s.status === "rendering" ? "Baking in your subtitles..." :
+        s.status === "error" ? "Something tripped me up" : "Ready when you are";
+      hero.querySelector(".detail").textContent = s.detail || "";
+      btn.textContent = mine ? "Stop" : "Record";
+      btn.dataset.tip = mine
+        ? "Stop and save — I'll start writing everything up right away."
+        : (m === "video" ? "Start recording your screen, mic, and speakers."
+                         : "Start recording your mic and speakers — audio only.");
+      btn.disabled = busy || (recording && !mine);
+      hero.querySelector(".timer").textContent = mine ? fmt(s.elapsed || 0) : (busy ? hero.querySelector(".timer").textContent : "00:00");
+    }
+    if (s.last_file && s.last_file !== lastFile) {
+      if (lastFile !== null) toast("All done! I saved it as " + s.last_file);
+      lastFile = s.last_file;
+    }
+  } catch(e) {}
+  setTimeout(poll, 1000);
+}
+poll();
+
+// drop zones
+function wireDrop(zoneId, endpoint){
+  const zone = $(zoneId), input = zone.querySelector("input");
+  zone.onclick = () => input.click();
+  input.onchange = e => { if (e.target.files[0]) send(e.target.files[0]); };
+  zone.ondragover = e => { e.preventDefault(); zone.classList.add("over"); };
+  zone.ondragleave = () => zone.classList.remove("over");
+  zone.ondrop = e => { e.preventDefault(); zone.classList.remove("over"); if (e.dataTransfer.files[0]) send(e.dataTransfer.files[0]); };
+  async function send(f){
+    const fd = new FormData(); fd.append("file", f);
+    if (endpoint === "/api/subtitle") fd.append("style", subStyle);
+    toast("Bringing in " + f.name + "...");
+    const r = await fetch(endpoint, {method:"POST", body:fd});
+    toast(r.ok ? "Got it — working on " + f.name + " now." : "Hmm, that upload didn't make it — mind trying again?");
+  }
+}
+wireDrop("#drop-subtitle", "/api/subtitle");
+wireDrop("#drop-upload", "/api/upload");
+
+// history
+async function loadHistory(){
+  const items = await (await fetch("/api/history")).json();
+  const list = $("#hist-list");
+  if (!items.length) { list.innerHTML = '<div class="empty">Nothing in here yet — your first recording or transcript will land right here.</div>'; return; }
+  list.innerHTML = "";
+  items.forEach(it => {
+    const c = document.createElement("div");
+    c.className = "hist-card";
+    c.dataset.tip = it.kind === "video" ? "Click to open this subtitled video." : "Click to open this transcript.";
+    c.innerHTML = `<h3></h3><div class="meta"></div>`;
+    const h = c.querySelector("h3");
+    h.textContent = it.title;
+    if (it.kind === "video") { const t = document.createElement("span"); t.className = "tag"; t.textContent = "VIDEO"; h.appendChild(t); }
+    c.querySelector(".meta").textContent = it.meta || "Click to open";
+    c.onclick = () => fetch("/api/open", {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify({file:it.file})});
+    list.appendChild(c);
+  });
+}
+</script>
+</body>
+</html>

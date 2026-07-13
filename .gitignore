@@ -1,0 +1,24 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+
+# PyInstaller build output (the .exe itself ships via GitHub Releases, not git)
+build/
+dist/
+*.spec.bak
+
+# Bundled ffmpeg binary (re-downloaded by the build script, not source)
+build_ffmpeg/*.exe
+build_ffmpeg/*.zip
+
+# Runtime / user data — never ship anyone's actual recordings or transcripts
+.tmp/
+recordings/
+transcripts/
+*.mkv
+*.wav
+
+# OS cruft
+Thumbs.db
+.DS_Store
